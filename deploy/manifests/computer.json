@@ -1,0 +1,128 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "computer",
+    "namespace": "${{ ankra.namespace }}"
+  },
+  "spec": {
+    "replicas": 1,
+    "strategy": {
+      "type": "Recreate"
+    },
+    "selector": {
+      "matchLabels": {
+        "app": "orbit-computer"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "orbit-computer"
+        }
+      },
+      "spec": {
+        "automountServiceAccountToken": false,
+        "securityContext": {
+          "runAsUser": 1000,
+          "runAsGroup": 1000,
+          "fsGroup": 1000,
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "containers": [
+          {
+            "name": "computer",
+            "image": "${{ ankra.runtime_image }}",
+            "ports": [
+              {
+                "containerPort": 8081,
+                "name": "http"
+              }
+            ],
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            },
+            "envFrom": [
+              {
+                "secretRef": {
+                  "name": "${{ ankra.credentials_secret }}"
+                }
+              }
+            ],
+            "env": [
+              {
+                "name": "OPENAI_BASE_URL",
+                "value": "${{ ankra.model_base_url }}"
+              },
+              {
+                "name": "LLM_MODEL",
+                "value": "${{ ankra.model_id }}"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "250m",
+                "memory": "512Mi"
+              },
+              "limits": {
+                "cpu": "2",
+                "memory": "1536Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "name": "home",
+                "mountPath": "/home/agent"
+              },
+              {
+                "name": "shm",
+                "mountPath": "/dev/shm"
+              }
+            ],
+            "startupProbe": {
+              "tcpSocket": {
+                "port": 8081
+              },
+              "failureThreshold": 60,
+              "periodSeconds": 2
+            },
+            "readinessProbe": {
+              "tcpSocket": {
+                "port": 8081
+              },
+              "periodSeconds": 10
+            },
+            "livenessProbe": {
+              "tcpSocket": {
+                "port": 8081
+              },
+              "periodSeconds": 20
+            }
+          }
+        ],
+        "volumes": [
+          {
+            "name": "home",
+            "persistentVolumeClaim": {
+              "claimName": "workspace"
+            }
+          },
+          {
+            "name": "shm",
+            "emptyDir": {
+              "medium": "Memory",
+              "sizeLimit": "256Mi"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

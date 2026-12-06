@@ -1,0 +1,90 @@
+# Deploy to Ankra: https://platform.ankra.app/next/deploy?repo=ankraio/orbit
+# The wizard deploys this stack to your playground (the default) or a cluster you choose, asking only for the inputs
+# below. Secret inputs are stored as Ankra secret slots, never as plaintext in a stack or a GitOps repository.
+apiVersion: ankra.io/v1
+kind: Deploy
+metadata:
+  name: orbit
+  description: AI agents with their own computers - a desktop, browser, terminal and VS Code you can watch and take over.
+spec:
+  url: https://orbit.${{ ankra.cluster_domain }}
+  inputs:
+    - name: OPENAI_API_KEY
+      label: Model API key
+      description: >-
+        A key for an OpenAI-compatible endpoint (OpenRouter by default). Every agent computer can read it, so use a key
+        with a spending limit.
+      secret: true
+      required: true
+    - name: MODEL_BASE_URL
+      label: Model endpoint
+      default: https://openrouter.ai/api/v1
+      required: true
+    - name: LLM_MODEL
+      label: Model
+      default: anthropic/claude-haiku-5.5
+      required: true
+    - name: ORBIT_ADMIN_PASSWORD
+      label: Administrator password
+      description: Sign in to Orbit with an empty username and this password.
+      secret: true
+      generate: true
+      required: true
+  stack:
+    description: Orbit, its data volume, and the namespace where it creates one computer per agent.
+    variables:
+      ORBIT_IMAGE: ghcr.io/ankraio/orbit:v0.1.0
+      DESKTOP_IMAGE: ghcr.io/ankraio/orbit-desktop:v0.1.0
+      CLUSTER_ISSUER: letsencrypt-prod
+      INGRESS_CLASS: traefik
+      COMPUTER_STORAGE_SIZE: 4Gi
+      MODEL_CONTEXT_LENGTH: '200000'
+      SIGNUP: 'off'
+      TRUSTED_PROXY_CIDRS: 10.0.0.0/8
+      MEMBER_COMPUTER_LIMIT: '3'
+    manifests:
+      - name: namespace-orbit
+        from_file: deploy/public/manifests/namespace-orbit.yaml
+        parents: []
+      - name: namespace-orbit-computers
+        from_file: deploy/public/manifests/namespace-orbit-computers.yaml
+        parents: []
+      - name: networkpolicy-orbit-computers
+        from_file: deploy/public/manifests/networkpolicy-orbit-computers.yaml
+        parents:
+          - {name: namespace-orbit-computers, kind: manifest}
+      - name: secret-orbit-env
+        from_file: deploy/public/manifests/secret-orbit-env.yaml
+        parents:
+          - {name: namespace-orbit, kind: manifest}
+      - name: pvc-orbit-data
+        from_file: deploy/public/manifests/pvc-orbit-data.yaml
+        parents:
+          - {name: namespace-orbit, kind: manifest}
+      - name: serviceaccount-orbit
+        from_file: deploy/public/manifests/serviceaccount-orbit.yaml
+        parents:
+          - {name: namespace-orbit, kind: manifest}
+      - name: role-orbit-computers
+        from_file: deploy/public/manifests/role-orbit-computers.yaml
+        parents:
+          - {name: namespace-orbit-computers, kind: manifest}
+      - name: rolebinding-orbit-computers
+        from_file: deploy/public/manifests/rolebinding-orbit-computers.yaml
+        parents:
+          - {name: role-orbit-computers, kind: manifest}
+          - {name: serviceaccount-orbit, kind: manifest}
+      - name: deployment-orbit
+        from_file: deploy/public/manifests/deployment-orbit.yaml
+        parents:
+          - {name: secret-orbit-env, kind: manifest}
+          - {name: pvc-orbit-data, kind: manifest}
+          - {name: rolebinding-orbit-computers, kind: manifest}
+      - name: service-orbit
+        from_file: deploy/public/manifests/service-orbit.yaml
+        parents:
+          - {name: namespace-orbit, kind: manifest}
+      - name: ingress-orbit
+        from_file: deploy/public/manifests/ingress-orbit.yaml
+        parents:
+          - {name: service-orbit, kind: manifest}

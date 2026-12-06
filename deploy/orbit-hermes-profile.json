@@ -1,0 +1,141 @@
+{
+  "apiVersion": "v1",
+  "kind": "ImportCluster",
+  "metadata": {
+    "name": "orbit-hermes-computer",
+    "description": "Hermes with an Orbit computer: a Go desktop stream and PTY, shared browser and persistent home. Inspired by the Hermes workbench profile; replaces its desktop transport and agent API.",
+    "parameters": [
+      {
+        "name": "namespace",
+        "title": "Agent namespace",
+        "description": "Unique namespace for this agent within its customer playground.",
+        "type": "string",
+        "group": "variables",
+        "required": true,
+        "pattern": "^orbit-[a-z0-9-]+$"
+      },
+      {
+        "name": "runtime_image",
+        "title": "Desktop runtime image",
+        "description": "Published Orbit desktop image pinned by digest. Includes the pinned Hermes source.",
+        "type": "string",
+        "group": "variables",
+        "required": true,
+        "pattern": "^.+@sha256:[a-f0-9]{64}$"
+      },
+      {
+        "name": "credentials_secret",
+        "title": "Runtime credential Secret",
+        "description": "Existing Secret in the agent namespace with ORBIT_RUNTIME_TOKEN and OPENAI_API_KEY. Supply it through SOPS, never plaintext Git.",
+        "type": "string",
+        "group": "variables",
+        "required": false,
+        "default": "orbit-runtime"
+      },
+      {
+        "name": "model_base_url",
+        "title": "Existing model endpoint",
+        "description": "OpenAI-compatible endpoint of the existing scoped Ankra model connection.",
+        "type": "string",
+        "group": "variables",
+        "required": true
+      },
+      {
+        "name": "model_id",
+        "title": "Model ID",
+        "description": "Pinned model identifier supported by the existing connection.",
+        "type": "string",
+        "group": "variables",
+        "required": true
+      },
+      {
+        "name": "storage_class",
+        "title": "Storage class",
+        "description": "Customer playground storage class.",
+        "type": "string",
+        "group": "variables",
+        "required": false,
+        "default": "local-path"
+      },
+      {
+        "name": "storage_size",
+        "title": "Workspace size",
+        "description": "Persistent home directory and Hermes memory.",
+        "type": "string",
+        "group": "variables",
+        "required": false,
+        "default": "5Gi"
+      }
+    ]
+  },
+  "spec": {
+    "stacks": [
+      {
+        "name": "orbit-hermes-computer",
+        "description": "One agent and computer per namespace. Credentials are referenced from an existing SOPS-managed Secret.",
+        "addons": [],
+        "manifests": [
+          {
+            "name": "orbit-namespace",
+            "manifest_base64": "ewogICJhcGlWZXJzaW9uIjogInYxIiwKICAia2luZCI6ICJOYW1lc3BhY2UiLAogICJtZXRhZGF0YSI6IHsKICAgICJuYW1lIjogIiR7eyBhbmtyYS5uYW1lc3BhY2UgfX0iLAogICAgImxhYmVscyI6IHsKICAgICAgImFwcC5rdWJlcm5ldGVzLmlvL3BhcnQtb2YiOiAib3JiaXQiCiAgICB9CiAgfQp9Cg==",
+            "parents": [],
+            "encrypted_paths": []
+          },
+          {
+            "name": "orbit-workspace",
+            "manifest_base64": "ewogICJhcGlWZXJzaW9uIjogInYxIiwKICAia2luZCI6ICJQZXJzaXN0ZW50Vm9sdW1lQ2xhaW0iLAogICJtZXRhZGF0YSI6IHsKICAgICJuYW1lIjogIndvcmtzcGFjZSIsCiAgICAibmFtZXNwYWNlIjogIiR7eyBhbmtyYS5uYW1lc3BhY2UgfX0iCiAgfSwKICAic3BlYyI6IHsKICAgICJhY2Nlc3NNb2RlcyI6IFsKICAgICAgIlJlYWRXcml0ZU9uY2UiCiAgICBdLAogICAgInN0b3JhZ2VDbGFzc05hbWUiOiAiJHt7IGFua3JhLnN0b3JhZ2VfY2xhc3MgfX0iLAogICAgInJlc291cmNlcyI6IHsKICAgICAgInJlcXVlc3RzIjogewogICAgICAgICJzdG9yYWdlIjogIiR7eyBhbmtyYS5zdG9yYWdlX3NpemUgfX0iCiAgICAgIH0KICAgIH0KICB9Cn0K",
+            "parents": [
+              {
+                "kind": "manifest",
+                "name": "orbit-namespace"
+              }
+            ],
+            "encrypted_paths": []
+          },
+          {
+            "name": "orbit-computer",
+            "manifest_base64": "ewogICJhcGlWZXJzaW9uIjogImFwcHMvdjEiLAogICJraW5kIjogIkRlcGxveW1lbnQiLAogICJtZXRhZGF0YSI6IHsKICAgICJuYW1lIjogImNvbXB1dGVyIiwKICAgICJuYW1lc3BhY2UiOiAiJHt7IGFua3JhLm5hbWVzcGFjZSB9fSIKICB9LAogICJzcGVjIjogewogICAgInJlcGxpY2FzIjogMSwKICAgICJzdHJhdGVneSI6IHsKICAgICAgInR5cGUiOiAiUmVjcmVhdGUiCiAgICB9LAogICAgInNlbGVjdG9yIjogewogICAgICAibWF0Y2hMYWJlbHMiOiB7CiAgICAgICAgImFwcCI6ICJvcmJpdC1jb21wdXRlciIKICAgICAgfQogICAgfSwKICAgICJ0ZW1wbGF0ZSI6IHsKICAgICAgIm1ldGFkYXRhIjogewogICAgICAgICJsYWJlbHMiOiB7CiAgICAgICAgICAiYXBwIjogIm9yYml0LWNvbXB1dGVyIgogICAgICAgIH0KICAgICAgfSwKICAgICAgInNwZWMiOiB7CiAgICAgICAgImF1dG9tb3VudFNlcnZpY2VBY2NvdW50VG9rZW4iOiBmYWxzZSwKICAgICAgICAic2VjdXJpdHlDb250ZXh0IjogewogICAgICAgICAgInJ1bkFzVXNlciI6IDEwMDAsCiAgICAgICAgICAicnVuQXNHcm91cCI6IDEwMDAsCiAgICAgICAgICAiZnNHcm91cCI6IDEwMDAsCiAgICAgICAgICAic2VjY29tcFByb2ZpbGUiOiB7CiAgICAgICAgICAgICJ0eXBlIjogIlJ1bnRpbWVEZWZhdWx0IgogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgImNvbnRhaW5lcnMiOiBbCiAgICAgICAgICB7CiAgICAgICAgICAgICJuYW1lIjogImNvbXB1dGVyIiwKICAgICAgICAgICAgImltYWdlIjogIiR7eyBhbmtyYS5ydW50aW1lX2ltYWdlIH19IiwKICAgICAgICAgICAgInBvcnRzIjogWwogICAgICAgICAgICAgIHsKICAgICAgICAgICAgICAgICJjb250YWluZXJQb3J0IjogODA4MSwKICAgICAgICAgICAgICAgICJuYW1lIjogImh0dHAiCiAgICAgICAgICAgICAgfQogICAgICAgICAgICBdLAogICAgICAgICAgICAic2VjdXJpdHlDb250ZXh0IjogewogICAgICAgICAgICAgICJhbGxvd1ByaXZpbGVnZUVzY2FsYXRpb24iOiBmYWxzZSwKICAgICAgICAgICAgICAiY2FwYWJpbGl0aWVzIjogewogICAgICAgICAgICAgICAgImRyb3AiOiBbCiAgICAgICAgICAgICAgICAgICJBTEwiCiAgICAgICAgICAgICAgICBdCiAgICAgICAgICAgICAgfQogICAgICAgICAgICB9LAogICAgICAgICAgICAiZW52RnJvbSI6IFsKICAgICAgICAgICAgICB7CiAgICAgICAgICAgICAgICAic2VjcmV0UmVmIjogewogICAgICAgICAgICAgICAgICAibmFtZSI6ICIke3sgYW5rcmEuY3JlZGVudGlhbHNfc2VjcmV0IH19IgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICAgIH0KICAgICAgICAgICAgXSwKICAgICAgICAgICAgImVudiI6IFsKICAgICAgICAgICAgICB7CiAgICAgICAgICAgICAgICAibmFtZSI6ICJPUEVOQUlfQkFTRV9VUkwiLAogICAgICAgICAgICAgICAgInZhbHVlIjogIiR7eyBhbmtyYS5tb2RlbF9iYXNlX3VybCB9fSIKICAgICAgICAgICAgICB9LAogICAgICAgICAgICAgIHsKICAgICAgICAgICAgICAgICJuYW1lIjogIkxMTV9NT0RFTCIsCiAgICAgICAgICAgICAgICAidmFsdWUiOiAiJHt7IGFua3JhLm1vZGVsX2lkIH19IgogICAgICAgICAgICAgIH0KICAgICAgICAgICAgXSwKICAgICAgICAgICAgInJlc291cmNlcyI6IHsKICAgICAgICAgICAgICAicmVxdWVzdHMiOiB7CiAgICAgICAgICAgICAgICAiY3B1IjogIjI1MG0iLAogICAgICAgICAgICAgICAgIm1lbW9yeSI6ICI1MTJNaSIKICAgICAgICAgICAgICB9LAogICAgICAgICAgICAgICJsaW1pdHMiOiB7CiAgICAgICAgICAgICAgICAiY3B1IjogIjIiLAogICAgICAgICAgICAgICAgIm1lbW9yeSI6ICIxNTM2TWkiCiAgICAgICAgICAgICAgfQogICAgICAgICAgICB9LAogICAgICAgICAgICAidm9sdW1lTW91bnRzIjogWwogICAgICAgICAgICAgIHsKICAgICAgICAgICAgICAgICJuYW1lIjogImhvbWUiLAogICAgICAgICAgICAgICAgIm1vdW50UGF0aCI6ICIvaG9tZS9hZ2VudCIKICAgICAgICAgICAgICB9LAogICAgICAgICAgICAgIHsKICAgICAgICAgICAgICAgICJuYW1lIjogInNobSIsCiAgICAgICAgICAgICAgICAibW91bnRQYXRoIjogIi9kZXYvc2htIgogICAgICAgICAgICAgIH0KICAgICAgICAgICAgXSwKICAgICAgICAgICAgInN0YXJ0dXBQcm9iZSI6IHsKICAgICAgICAgICAgICAidGNwU29ja2V0IjogewogICAgICAgICAgICAgICAgInBvcnQiOiA4MDgxCiAgICAgICAgICAgICAgfSwKICAgICAgICAgICAgICAiZmFpbHVyZVRocmVzaG9sZCI6IDYwLAogICAgICAgICAgICAgICJwZXJpb2RTZWNvbmRzIjogMgogICAgICAgICAgICB9LAogICAgICAgICAgICAicmVhZGluZXNzUHJvYmUiOiB7CiAgICAgICAgICAgICAgInRjcFNvY2tldCI6IHsKICAgICAgICAgICAgICAgICJwb3J0IjogODA4MQogICAgICAgICAgICAgIH0sCiAgICAgICAgICAgICAgInBlcmlvZFNlY29uZHMiOiAxMAogICAgICAgICAgICB9LAogICAgICAgICAgICAibGl2ZW5lc3NQcm9iZSI6IHsKICAgICAgICAgICAgICAidGNwU29ja2V0IjogewogICAgICAgICAgICAgICAgInBvcnQiOiA4MDgxCiAgICAgICAgICAgICAgfSwKICAgICAgICAgICAgICAicGVyaW9kU2Vjb25kcyI6IDIwCiAgICAgICAgICAgIH0KICAgICAgICAgIH0KICAgICAgICBdLAogICAgICAgICJ2b2x1bWVzIjogWwogICAgICAgICAgewogICAgICAgICAgICAibmFtZSI6ICJob21lIiwKICAgICAgICAgICAgInBlcnNpc3RlbnRWb2x1bWVDbGFpbSI6IHsKICAgICAgICAgICAgICAiY2xhaW1OYW1lIjogIndvcmtzcGFjZSIKICAgICAgICAgICAgfQogICAgICAgICAgfSwKICAgICAgICAgIHsKICAgICAgICAgICAgIm5hbWUiOiAic2htIiwKICAgICAgICAgICAgImVtcHR5RGlyIjogewogICAgICAgICAgICAgICJtZWRpdW0iOiAiTWVtb3J5IiwKICAgICAgICAgICAgICAic2l6ZUxpbWl0IjogIjI1Nk1pIgogICAgICAgICAgICB9CiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICB9CiAgfQp9Cg==",
+            "parents": [
+              {
+                "kind": "manifest",
+                "name": "orbit-workspace"
+              }
+            ],
+            "encrypted_paths": []
+          },
+          {
+            "name": "orbit-service",
+            "manifest_base64": "ewogICJhcGlWZXJzaW9uIjogInYxIiwKICAia2luZCI6ICJTZXJ2aWNlIiwKICAibWV0YWRhdGEiOiB7CiAgICAibmFtZSI6ICJjb21wdXRlciIsCiAgICAibmFtZXNwYWNlIjogIiR7eyBhbmtyYS5uYW1lc3BhY2UgfX0iCiAgfSwKICAic3BlYyI6IHsKICAgICJzZWxlY3RvciI6IHsKICAgICAgImFwcCI6ICJvcmJpdC1jb21wdXRlciIKICAgIH0sCiAgICAicG9ydHMiOiBbCiAgICAgIHsKICAgICAgICAibmFtZSI6ICJodHRwIiwKICAgICAgICAicG9ydCI6IDgwODEsCiAgICAgICAgInRhcmdldFBvcnQiOiAiaHR0cCIKICAgICAgfQogICAgXQogIH0KfQo=",
+            "parents": [
+              {
+                "kind": "manifest",
+                "name": "orbit-computer"
+              }
+            ],
+            "encrypted_paths": []
+          },
+          {
+            "name": "orbit-network",
+            "manifest_base64": "ewogICJhcGlWZXJzaW9uIjogIm5ldHdvcmtpbmcuazhzLmlvL3YxIiwKICAia2luZCI6ICJOZXR3b3JrUG9saWN5IiwKICAibWV0YWRhdGEiOiB7CiAgICAibmFtZSI6ICJvcmJpdC1jb21wdXRlciIsCiAgICAibmFtZXNwYWNlIjogIiR7eyBhbmtyYS5uYW1lc3BhY2UgfX0iCiAgfSwKICAic3BlYyI6IHsKICAgICJwb2RTZWxlY3RvciI6IHt9LAogICAgInBvbGljeVR5cGVzIjogWwogICAgICAiSW5ncmVzcyIKICAgIF0sCiAgICAiaW5ncmVzcyI6IFsKICAgICAgewogICAgICAgICJmcm9tIjogWwogICAgICAgICAgewogICAgICAgICAgICAibmFtZXNwYWNlU2VsZWN0b3IiOiB7CiAgICAgICAgICAgICAgIm1hdGNoTGFiZWxzIjogewogICAgICAgICAgICAgICAgImFwcC5rdWJlcm5ldGVzLmlvL3BhcnQtb2YiOiAib3JiaXQtY29udHJvbC1wbGFuZSIKICAgICAgICAgICAgICB9CiAgICAgICAgICAgIH0KICAgICAgICAgIH0KICAgICAgICBdLAogICAgICAgICJwb3J0cyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgInByb3RvY29sIjogIlRDUCIsCiAgICAgICAgICAgICJwb3J0IjogODA4MQogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfQogICAgXQogIH0KfQo=",
+            "parents": [
+              {
+                "kind": "manifest",
+                "name": "orbit-namespace"
+              }
+            ],
+            "encrypted_paths": []
+          }
+        ],
+        "variables": {
+          "namespace": "",
+          "runtime_image": "",
+          "credentials_secret": "orbit-runtime",
+          "model_base_url": "",
+          "model_id": "",
+          "storage_class": "local-path",
+          "storage_size": "5Gi"
+        }
+      }
+    ]
+  }
+}

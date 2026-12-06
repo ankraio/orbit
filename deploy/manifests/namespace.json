@@ -1,0 +1,12 @@
+{
+  "apiVersion": "v1",
+  "kind": "Namespace",
+  "metadata": {
+    "name": "${{ ankra.namespace }}",
+    "labels": {
+      "app.kubernetes.io/part-of": "orbit",
+      "pod-security.kubernetes.io/enforce": "restricted",
+      "pod-security.kubernetes.io/enforce-version": "latest"
+    }
+  }
+}

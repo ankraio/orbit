@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orbit
+  namespace: orbit
+  labels:
+    app: orbit
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: orbit
+  template:
+    metadata:
+      labels:
+        app: orbit
+    spec:
+      serviceAccountName: orbit
+      automountServiceAccountToken: true
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: orbit
+          image: ${{ ankra.ORBIT_IMAGE }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: ORBIT_ORIGIN
+              value: https://orbit.${{ ankra.cluster_domain }}
+            - name: ORBIT_RUNTIME_MODE
+              value: kubernetes
+            - name: ORBIT_MODEL_CONTEXT_LENGTH
+              value: "${{ ankra.MODEL_CONTEXT_LENGTH }}"
+            - name: ORBIT_RUNTIME_IMAGE
+              value: ${{ ankra.DESKTOP_IMAGE }}
+            - name: ORBIT_RUNTIME_NAMESPACE
+              value: orbit-computers
+            - name: ORBIT_RUNTIME_STORAGE_SIZE
+              value: "${{ ankra.COMPUTER_STORAGE_SIZE }}"
+            - name: ORBIT_DB
+              value: /data/orbit.db
+            - name: LLM_MODEL
+              value: ${{ ankra.LLM_MODEL }}
+            - name: OPENAI_BASE_URL
+              value: ${{ ankra.MODEL_BASE_URL }}
+            - name: ORBIT_SIGNUP
+              value: "${{ ankra.SIGNUP }}"
+            - name: ORBIT_TRUSTED_PROXY_CIDRS
+              value: "${{ ankra.TRUSTED_PROXY_CIDRS }}"
+            - name: ORBIT_MEMBER_COMPUTER_LIMIT
+              value: "${{ ankra.MEMBER_COMPUTER_LIMIT }}"
+          envFrom:
+            - secretRef:
+                name: orbit-env
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          startupProbe:
+            tcpSocket:
+              port: http
+            failureThreshold: 30
+            periodSeconds: 2
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: orbit-data

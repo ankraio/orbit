@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc"><focus><focusNew>yes</focusNew></focus><theme><name>Onyx</name></theme><applications><application class="*"><decor>no</decor><maximized>yes</maximized></application></applications><keyboard><keybind key="A-Tab"><action name="NextWindow"/></keybind></keyboard></openbox_config>

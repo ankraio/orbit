@@ -1,0 +1,19 @@
+{
+  "apiVersion": "v1",
+  "kind": "PersistentVolumeClaim",
+  "metadata": {
+    "name": "workspace",
+    "namespace": "${{ ankra.namespace }}"
+  },
+  "spec": {
+    "accessModes": [
+      "ReadWriteOnce"
+    ],
+    "storageClassName": "${{ ankra.storage_class }}",
+    "resources": {
+      "requests": {
+        "storage": "${{ ankra.storage_size }}"
+      }
+    }
+  }
+}

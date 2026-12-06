@@ -1,0 +1,9 @@
+name: orbit_browser
+version: 1.0.0
+description: "Browse the internet in the agent computer's visible Chromium window through Orbit's orbit-browser command."
+author: Ankra
+kind: standalone
+provides_tools:
+  - orbit_browser
+  - orbit_research
+  - orbit_handoff

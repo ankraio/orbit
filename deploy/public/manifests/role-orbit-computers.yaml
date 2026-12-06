@@ -1,0 +1,16 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: orbit-computers
+  namespace: orbit-computers
+rules:
+  - apiGroups: [""]
+    resources: ["secrets", "persistentvolumeclaims", "services"]
+    verbs: ["get", "create", "patch", "update", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "create", "patch", "update", "delete"]
+  # Warnings about a computer's volume or pods are how Orbit explains a computer that cannot start.
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["list"]

@@ -1,0 +1,8 @@
+{
+  "DownloadDirectory": "/home/agent/workspace/Downloads",
+  "PromptForDownloadLocation": false,
+  "DefaultBrowserSettingEnabled": false,
+  "BrowserSignin": 0,
+  "MetricsReportingEnabled": false,
+  "RestoreOnStartup": 1
+}

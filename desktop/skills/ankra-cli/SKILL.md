@@ -1,0 +1,265 @@
+---
+name: ankra-cli
+description: Drive the Ankra CLI end to end - log in, switch organisation and cluster, apply cluster/stack YAML, manage applications and stack profiles, inspect Kubernetes resources, logs, events and metrics, triage operations, work the AI board, and script it all with `-o json` and stable exit codes. Use when the user mentions the `ankra` CLI, `ankra login`, `ankra cluster`, `ankra application`, `ankra stack-profiles`, `ankra tickets`, applying an ImportCluster, or managing an Ankra-managed cluster from the terminal.
+---
+
+# Ankra CLI
+
+`ankra` is the terminal client for the Ankra Platform. Everything the portal does, it does — and
+unlike the portal it is scriptable, which is why agent work should go through it.
+
+## Install and verify
+
+```bash
+bash <(curl -sL https://github.com/ankraio/ankra-cli/releases/latest/download/install.sh)
+ankra --version
+ankra completion install            # once per machine
+ankra upgrade                       # later, to update
+ankra config beta enable            # opt in to pre-release builds (disable to leave)
+```
+
+Docs: https://docs.ankra.ai
+
+## Orient before you act
+
+```bash
+ankra login                 # browser SSO; stores credentials in ~/.ankra.yaml
+ankra org list
+ankra org switch <slug|name|id>
+ankra org current
+ankra cluster list
+ankra cluster select <name>         # persisted; omit the name for a picker
+ankra cluster info                  # confirm what you are about to change
+```
+
+Most `ankra cluster ...` subcommands act on the **selected** cluster. Override per command with
+`--cluster <name|id>`, and the organisation with the global `--org <name|id>`. In a shared script,
+never rely on the selection — pass both explicitly.
+
+## The command map
+
+| Area | Entry point | Skill |
+|------|-------------|-------|
+| Clusters, stacks, addons, manifests | `ankra cluster ...` | `ankra-import-cluster`, `ankra-stacks-addons` |
+| Your own code, deployed | `ankra application ...` | `ankra-applications` |
+| Shipping code end to end, in-cluster CI | `ankra application ship`, `ankra pipeline ...`, `ankra org ci-settings`, `ankra cluster agent ci` | `ankra-ship` |
+| Reusable parameterised stacks | `ankra stack-profiles ...` | `ankra-stack-profiles` |
+| Cloud clusters Ankra provisions | `ankra cluster hetzner\|ovh\|upcloud\|digitalocean\|scaleway\|ankracloud\|aws\|proxmox\|morpheus ...` | `ankra-cloud-clusters` |
+| Provider-managed Kubernetes | `ankra cluster managed ...` | `ankra-managed-kubernetes` |
+| Helm chart sources | `ankra helm registries\|credentials ...`, `ankra charts` | `ankra-helm-registries` |
+| Secrets in Git | `ankra cluster encrypt\|decrypt\|sops-config` | `ankra-sops-secrets` |
+| Alerts and routing | `ankra alerts destinations\|routes ...` | `ankra-alerts-webhooks` |
+| Metrics and logs | `ankra cluster metrics\|top\|logs\|events` | `ankra-observability`, `ankra-troubleshooting` |
+| AI provider, tools, runs, board | `ankra ai ...`, `ankra org mcp-servers ...`, `ankra agents ...`, `ankra tickets ...` | `ankra-ai-agents` |
+| Tokens, roles, cluster access | `ankra tokens`, `ankra org members\|roles`, `ankra cluster access` | `ankra-security` |
+| Credentials | `ankra credentials ...` | `ankra-security` |
+| Vulnerabilities and CVEs | `ankra security ...` | `ankra-security` |
+| Backup vaults | `ankra backup vaults ...` | `ankra-backups` |
+| Protecting and restoring a stack's data | `ankra cluster stacks protect\|unprotect\|restore-points\|data ...`, `ankra backup restore-points ...`, `ankra runs ...` | `ankra-backups` |
+| Migrating existing deployments | `ankra migrate ...` | `ankra-migrate` |
+| Cloud cost | `ankra cost summary\|savings\|cluster\|settings` | below |
+| Support requests | `ankra support create\|list\|get\|comment\|attach\|close` | below |
+
+## Applying configuration
+
+```bash
+ankra cluster validate -f cluster.yaml      # server-side validation, changes nothing
+ankra cluster apply -f cluster.yaml --dry-run
+ankra cluster apply -f cluster.yaml
+ankra cluster draft -f cluster.yaml         # stage every stack as a reviewable draft instead
+ankra cluster reconcile                     # ask Ankra to re-converge
+ankra cluster clone existing.yaml new.yaml --stack monitoring
+```
+
+`ankra cluster draft` is the safe default on an environment you are not ready to change: the local
+checks run first, then each stack is saved as a resource draft to review, edit and deploy from the
+stack builder. **`apply` replaces a stack's contents declaratively** — what is not in the file is
+removed from that stack.
+
+## Reading a cluster
+
+```bash
+ankra cluster get pods -n <ns>              # also deployments, services, nodes, ingresses,
+                                            # configmaps, secrets, statefulsets, daemonsets,
+                                            # cronjobs, k8s-jobs, namespaces, storageclasses
+ankra cluster get resources <kind> --group <api-group>
+ankra cluster describe <kind> <name> -n <ns>
+ankra cluster events --for pod/<name> -n <ns> --type Warning
+ankra cluster logs <pod> -n <ns> --previous --follow=false
+ankra cluster top pods -n <ns>
+ankra cluster metrics query '<promql>'
+```
+
+`--follow` defaults to true on `logs`; pass `--follow=false` for anything scripted or it will hang.
+
+## Changing a cluster
+
+These act through the cluster's Ankra agent - no kubeconfig - and prompt before changing anything
+(`--yes` skips the prompt, `--dry-run` reports without changing). They are for operational fixes;
+anything declarative (a new workload, a changed addon) belongs in the stack YAML and `ankra cluster apply`.
+
+```bash
+ankra cluster delete pod <pod> -n <ns>                 # any kind: deployment, cm, secret, namespace, node, ...
+ankra cluster delete Certificate web-tls -n <ns> --group cert-manager.io --api-version v1
+ankra cluster restart deployment <name> -n <ns>        # kubectl rollout restart; also statefulset, daemonset
+ankra cluster cordon <node> / uncordon <node>
+ankra cluster drain <node> --dry-run                   # prints the plan; without --dry-run cordons + deletes pods
+ankra cluster helm get <release> -n <ns> -o values > values.yaml
+ankra cluster helm history <release> -n <ns>
+ankra cluster helm rollback <release> -n <ns> --revision <n>
+ankra cluster helm upgrade <release> -n <ns> --chart <repo/name> --values values.yaml
+```
+
+`drain` deletes pods rather than evicting them (the agent has no eviction relay yet), so
+PodDisruptionBudgets are not consulted - check them first on a node that carries a quorum member.
+A pod owned by a controller comes straight back after `delete pod` - that is the single-replica
+restart. `delete` exits 3 when an object did not exist and 1 when the cluster refused, so scripts
+can tell the two apart. A Helm release an Ankra addon manages is refused by `rollback`/`upgrade`:
+change the addon in the stack instead.
+
+## Triage
+
+```bash
+ankra cluster operations list
+ankra cluster operations steps <execution-id>
+ankra cluster operations retry <execution-id>
+ankra cluster stacks history <stack>
+ankra cluster agent status
+```
+
+A failed platform execution explains more deploy failures than pod logs do — start there. See
+`ankra-troubleshooting`.
+
+## Agent upgrades
+
+```bash
+ankra cluster agent status                       # version, check-in, whether auto-upgrade is on
+ankra cluster agent auto-upgrade disable         # fence this agent off from the fleet rollout (a freeze window)
+ankra cluster agent auto-upgrade enable          # put it back in
+ankra cluster agent upgrade                      # apply the latest release now, whichever way the switch sits
+```
+
+The fleet rollout upgrades every online agent that has not opted out, as soon as the cluster has
+no write execution running; it knows nothing about your freeze windows, so disable it ahead of
+one and enable it after. The MCP twins are `get_cluster_agent_status`, `set_cluster_agent_auto_upgrade`
+and `upgrade_cluster_agent`.
+
+## Migrating a Docker deployment
+
+```bash
+ankra migrate up ./app --cluster shop --plan       # what will move, how big, what stays behind; changes nothing
+ankra migrate up ./app --cluster shop              # convert + deploy + dump + restore, one command (rehearsal)
+ankra migrate up ./app --cluster shop --stop-source --yes   # the cutover: stop the source's services, final sync
+ankra migrate convert ./app --out ./app-k8s        # the steps separately: compose / Dockerfile / daemon -> stack
+ankra cluster apply -f ./app-k8s/cluster.yaml      # the workloads, with empty databases
+ankra migrate data ./app --cluster shop --wait     # dump every database and restore it in the cluster
+ankra migrate export ./app --out ./app-data        # the two halves of `data`, separately:
+ankra migrate restore ./app-data --cluster shop --wait
+ankra migrate restore-status <import-id> --wait    # follow a restore started without --wait
+ankra migrate imports list                         # the dumps a vault still holds (restore again, or clean up)
+ankra migrate imports delete <import-id> --yes     # remove an import's dumps from the vault
+ankra migrate modules install <https-url-or-file>  # add an external module into ~/.ankra/modules
+```
+
+The CLI also dispatches unknown commands to plugins, kubectl style: an executable named
+`ankra-<command>` in `~/.ankra/plugins` or on PATH runs as `ankra <command>` (built-ins always
+win; `ankra plugins` lists what is installed).
+
+`up` plans before it touches anything (databases and their sizes from the running containers, free
+disk, cluster, stack, vault; `--plan` stops there), applies the stack under the cluster's name, waits
+for the database pods, then dumps and restores. It is safe to re-run. `export` dumps PostgreSQL and
+MySQL/MariaDB through the docker CLI with the credentials the container actually runs with
+(`--option docker-host=ssh://root@host` for a remote daemon, `--option project=<name>` when the compose
+project runs under another name); `restore` uploads the dumps to the organisation's backup vault with
+presigned URLs and the cluster's agent restores them inside the cluster — no kubectl, no database
+client, Ankra never holds the data. Needs a ready backup vault (`ankra backup vaults provision`; picked
+automatically when there is one) and an agent that supports data restores. Not carried, and named in
+the plan: files in the volumes of non-database workloads, Redis/MongoDB/search data.
+
+## AI from the terminal
+
+```bash
+ankra chat --mode ask "why is my ingress pod crashlooping?"
+ankra chat --mode agent "open a PR fixing the failing lint job"
+ankra chat health
+ankra chat actions list <conversation-id>   # writes awaiting confirmation
+ankra tickets list --needs-human
+ankra agents runs --status running
+```
+
+- `--mode ask` — read-only, plus curated safe creations (a workspace pod to search an
+  application's repositories, a throwaway PR demo, a brand-new stack). It never changes existing
+  infrastructure and never opens a pull request.
+- `--mode agent` — can act. Opening a pull request is automatic (the PR is the review gate); other
+  destructive changes stay confirmation-gated via `ankra chat actions`.
+
+Omit `--mode` to use the server default. MCP token scopes mirror the modes:
+`ankra tokens create <name> --scopes mcp:read` for the Ask surface, `--scopes mcp:read,mcp:write`
+for the Agent surface. See `ankra-ai-agents` and `ankra-ai-gateway`.
+
+## Support requests
+
+```bash
+ankra support create --subject "Nodes NotReady" --description "..." --cluster prod
+ankra support list
+ankra support get <ticket-id>
+ankra support comment <ticket-id> --message "Any update?"
+ankra support attach <ticket-id> ./screenshot.png
+ankra support close <ticket-id>
+```
+
+Every request is reviewed by Ankra AI before it reaches the team; `--force` on `create` submits a
+flagged request anyway. Attach the evidence (operations output, logs) rather than describing it.
+
+## Cloud cost
+
+```bash
+ankra cost summary                       # fleet rollup: projected month end, month to date, run rate, by provider, costliest clusters
+ankra cost savings                       # savings levers per cluster (right-size idle, reduce unallocated, off-hours schedule) with their monthly saving, the total counting each cluster once at its best; unpriced and stale clusters; waste summary
+ankra cost cluster prod-eu               # one cluster: breakdown by component, namespace allocation, daily trend
+ankra cost settings get                  # display currency, effective discount, network egress estimate
+ankra cost settings set --currency eur --discount 12.5   # admins only; only the flags you pass change
+```
+
+Figures are list-price estimates in the organisation's display currency, priced hourly from each
+cluster's node inventory and allocated to namespaces by CPU and memory share. A cluster with no
+estimate prints its readiness reason (no cloud credential, unsupported provider, nodes still
+syncing) - never zeros. Add `-o json` to script against the same document the portal reads.
+
+## Scripting
+
+```bash
+export ANKRA_API_TOKEN=<token>              # never hardcode in a repository
+ankra cluster info --cluster prod -o json
+ankra cluster logs -l app=web -n prod --follow=false -o json | jq '.[].message'
+```
+
+- **Structured output**: most read commands take `-o json|yaml`. stdout stays parseable; hints and
+  errors go to stderr.
+- **Token resolution order**: explicit `--token`, then the saved login from `ankra login`, then
+  `ANKRA_API_TOKEN`. A saved login **beats** the environment variable — run `ankra logout` first if
+  you want the variable to win.
+- **Exit codes are a contract**: `0` success, `1` API/runtime, `2` usage, `3` not found,
+  `4` confirmation declined, `5` `--wait`/`--timeout` expiry, `6` auth, `7` RBAC permission denied
+  (the role lacks the permission; re-logging in will not help).
+- **Destructive commands confirm first** (`delete`, `uninstall`, `deprovision`); declining exits 4.
+  In automation, decide deliberately whether to pass the command's non-interactive flag.
+
+## Conventions to follow
+
+- **Confirm the target before mutating.** `ankra org current` and `ankra cluster info`, every time.
+- **Prefer versioned YAML** (`ankra cluster apply -f`) over ad-hoc edits, so the change is
+  reproducible and reviewable.
+- **Validate, then draft, then apply.** Each step is cheap; a wrong apply is not.
+- **Do not reach for `kubectl` to change things.** Read-only kubectl through
+  `ankra cluster kubeconfig add --use` is fine; mutations belong in the GitOps repo or
+  `ankra cluster apply`.
+- **Never paste secrets** into a command line — use stdin, a prompt, `--set-file` or `--set-env`.
+
+## Related skills
+
+- Authoring the YAML you apply: `ankra-import-cluster`, `ankra-stacks-addons`.
+- Deploying your own code: `ankra-applications`, `ankra-cicd`.
+- Reusing a stack across clusters: `ankra-stack-profiles`.
+- When it breaks: `ankra-troubleshooting`.
+- Everything above, safely: `ankra-security`, `ankra-sops-secrets`, `ankra-platform-principles`.

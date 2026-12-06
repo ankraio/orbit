@@ -1,0 +1,153 @@
+# ankraio/orbit CI and image releases on Ankra Pipelines.
+#
+# Every pull request and every push to main runs the Go race tests and the production Next build, then builds the
+# two images rootless, scans them with Trivy and gates them on the organisation's image gate. A push to main also
+# publishes both by digest in the organisation registry, as orbit/orbit (the Go API and Next server, Dockerfile)
+# and orbit/desktop (the agent computer runtime, desktop/Dockerfile). The build, scan, gate and publish stages of one
+# image find each other by their suffix ("-orbit", "-desktop"), which is also the registry path, so those names are
+# load-bearing.
+apiVersion: ankra.io/v1
+kind: Pipeline
+metadata:
+  name: "orbit"
+on:
+  push:
+    branches:
+      - "main"
+  pull_request:
+    branches:
+      - "main"
+    fork_policy: "read_only"
+  manual: {}
+concurrency:
+  group: "${{ event.kind == 'pull_request' ? format('orbit-pr-{0}', ankra.sha) : format('orbit-{0}', ankra.ref) }}"
+  cancel_in_progress: false
+  cancel_queued: true
+workspace:
+  size: "30Gi"
+  access: "rwo"
+defaults:
+  image: "golang:1.26"
+  timeout: "30m"
+  network: "egress-https"
+  env:
+    GOFLAGS: "-buildvcs=false"
+    GOTOOLCHAIN: "local"
+    GOPATH: "/workspace/.ci-runtime/go"
+    GOCACHE: "/workspace/.ci-runtime/go-build"
+    npm_config_cache: "/workspace/.ci-runtime/npm"
+    NEXT_TELEMETRY_DISABLED: "1"
+permissions:
+  contents: "read"
+stages:
+  - name: "checkout"
+    kind: "checkout"
+
+  - name: "backend"
+    kind: "run"
+    needs:
+      - "checkout"
+    image: "golang:1.26"
+    working_directory: "backend"
+    run: |
+      test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      go vet ./...
+      go test -race ./...
+    resources:
+      cpu: "2"
+      memory: "4Gi"
+
+  - name: "frontend"
+    kind: "run"
+    needs:
+      - "checkout"
+    image: "node:24.11.1-bookworm-slim"
+    working_directory: "frontend"
+    run: |
+      npm ci --no-audit --no-fund
+      npm run build
+    resources:
+      cpu: "2"
+      memory: "4Gi"
+
+  - name: "build-orbit"
+    kind: "build"
+    needs:
+      - "backend"
+      - "frontend"
+    build:
+      dockerfile: "Dockerfile"
+      context: "."
+    timeout: "40m"
+
+  - name: "scan-orbit"
+    kind: "scan"
+    resources:
+      cpu: "1"
+      memory: "2Gi"
+    needs:
+      - "build-orbit"
+    scan:
+      scanners:
+        - "trivy"
+      fail_on:
+        trivy: "high"
+
+  - name: "gate-orbit"
+    kind: "gate"
+    needs:
+      - "scan-orbit"
+    gate:
+      require_stages:
+        - "scan-orbit"
+
+  - name: "publish-orbit"
+    kind: "publish"
+    needs:
+      - "gate-orbit"
+    when:
+      branches:
+        - "main"
+      events:
+        - "push"
+
+  - name: "build-desktop"
+    kind: "build"
+    needs:
+      - "backend"
+    build:
+      dockerfile: "desktop/Dockerfile"
+      context: "."
+    timeout: "60m"
+
+  - name: "scan-desktop"
+    kind: "scan"
+    # Trivy unpacks every image layer; the desktop image (code-server, Chromium, agent CLIs) exhausted 1Gi.
+    resources:
+      cpu: "2"
+      memory: "4Gi"
+    needs:
+      - "build-desktop"
+    scan:
+      scanners:
+        - "trivy"
+      fail_on:
+        trivy: "high"
+
+  - name: "gate-desktop"
+    kind: "gate"
+    needs:
+      - "scan-desktop"
+    gate:
+      require_stages:
+        - "scan-desktop"
+
+  - name: "publish-desktop"
+    kind: "publish"
+    needs:
+      - "gate-desktop"
+    when:
+      branches:
+        - "main"
+      events:
+        - "push"

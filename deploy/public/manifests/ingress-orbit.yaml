@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: orbit
+  namespace: orbit
+  annotations:
+    cert-manager.io/cluster-issuer: ${{ ankra.CLUSTER_ISSUER }}
+spec:
+  ingressClassName: ${{ ankra.INGRESS_CLASS }}
+  tls:
+    - hosts:
+        - orbit.${{ ankra.cluster_domain }}
+      secretName: orbit-tls
+  rules:
+    - host: orbit.${{ ankra.cluster_domain }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: orbit
+                port:
+                  name: http
