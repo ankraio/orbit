@@ -33,8 +33,8 @@ spec:
   stack:
     description: Orbit, its data volume, and the namespace where it creates one computer per agent.
     variables:
-      ORBIT_IMAGE: ghcr.io/ankraio/orbit:v0.1.0
-      DESKTOP_IMAGE: ghcr.io/ankraio/orbit-desktop:v0.1.0
+      ORBIT_IMAGE: registry.ankra.cloud/org-3b7dccca-0788-4470-9910-19478ae345ae-orbit/orbit/orbit@sha256:45a8fed5722ddd3db07aa81ba0d15ea1a10972904e9cf6be84514dea0203bd04
+      DESKTOP_IMAGE: registry.ankra.cloud/org-3b7dccca-0788-4470-9910-19478ae345ae-orbit/orbit/desktop@sha256:b905efa8ee281cc0e1ad1505914be34b692fab6fd5af35e8ebc05d43b7729250
       CLUSTER_ISSUER: letsencrypt-prod
       INGRESS_CLASS: traefik
       COMPUTER_STORAGE_SIZE: 4Gi
