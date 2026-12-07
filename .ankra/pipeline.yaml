@@ -2,7 +2,7 @@
 #
 # Every pull request and every push to main runs the Go race tests and the production Next build, then builds the
 # two images rootless, scans them with Trivy and gates them on the organisation's image gate. A push to main also
-# publishes both by digest in the organisation registry, as orbit/orbit (the Go API and Next server, Dockerfile)
+# publishes both by digest in the organisation's public registry project "orbit" (anyone may pull), as orbit/orbit (the Go API and Next server, Dockerfile)
 # and orbit/desktop (the agent computer runtime, desktop/Dockerfile). The build, scan, gate and publish stages of one
 # image find each other by their suffix ("-orbit", "-desktop"), which is also the registry path, so those names are
 # load-bearing.
@@ -103,6 +103,8 @@ stages:
 
   - name: "publish-orbit"
     kind: "publish"
+    publish:
+      registry_project: "orbit"
     needs:
       - "gate-orbit"
     when:
@@ -144,6 +146,8 @@ stages:
 
   - name: "publish-desktop"
     kind: "publish"
+    publish:
+      registry_project: "orbit"
     needs:
       - "gate-desktop"
     when:
