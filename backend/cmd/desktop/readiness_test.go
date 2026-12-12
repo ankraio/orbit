@@ -63,3 +63,26 @@ func TestAgentProbe(t *testing.T) {
 		})
 	}
 }
+
+// OpenRouter lists its models to any caller, so only its /key endpoint says whether the key is one it accepts.
+func TestKeyCheckURL(t *testing.T) {
+	for base, want := range map[string]string{
+		"https://openrouter.ai/api/v1":    "https://openrouter.ai/api/v1/key",
+		"https://openrouter.ai/api/v1/":   "https://openrouter.ai/api/v1/key",
+		"https://opencode.ai/zen/v1":      "https://opencode.ai/zen/v1/models",
+		"http://model.orbit.svc:11434/v1": "http://model.orbit.svc:11434/v1/models",
+	} {
+		if got := keyCheckURL(base); got != want {
+			t.Errorf("keyCheckURL(%q) = %q, want %q", base, got, want)
+		}
+	}
+}
+
+func TestRejectedKeyNamesTheEndpoint(t *testing.T) {
+	model := fakeModel(t, "model-key")
+	probe := agentProbe{hermesURL: fakeHermes(t, "running").URL, runtimeToken: testRuntimeToken, modelBaseURL: model.URL + "/v1", modelKey: "another-providers-key", client: &http.Client{}}
+	state, detail := probe.check(context.Background())
+	if want := "The model endpoint 127.0.0.1 rejected the API key. Check that the key was issued for this endpoint."; state != agentModelRejected || detail != want {
+		t.Fatalf("state = %q, detail = %q, want %q", state, detail, want)
+	}
+}
