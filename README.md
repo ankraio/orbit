@@ -38,7 +38,7 @@ Open **http://localhost:8088**. Create an account (or sign in as the administrat
 
 The local supervisor runs both services and records its PID in `.data/server.pid`. Start Docker (or OrbStack) before using the computer. Do not expose this development server directly to the internet.
 
-A computer counts as ready only when its agent can answer: the worker's `/healthz` reports `agent` as `ready` once Hermes' gateway is running (`/health/detailed`) and the model endpoint accepts the computer's key (`GET <base>/models`). Starting a computer waits for that, a chat sent meanwhile waits up to 90 seconds, and a model call that fails with an authentication or availability error is retried once and reported as an error, never stored as the agent's reply.
+A computer counts as ready only when its agent can answer: the worker's `/healthz` reports `agent` as `ready` once Hermes' gateway is running (`/health/detailed`) and the model endpoint accepts the computer's key (`GET <base>/models`; on OpenRouter, which lists models to any caller, `GET <base>/key`). Starting a computer waits for that, a chat sent meanwhile waits up to 90 seconds, and a model call that fails with an authentication or availability error is retried once and reported as an error, never stored as the agent's reply.
 
 Runtime 0.1.6 clears stale display locks during startup and uses an ephemeral `/tmp` mount. Existing computers restart with their original runtime credential and persistent home volume. If Docker was stopped, choose an app to reconnect and refresh its published port. Replacing a runtime container to update its image or model configuration must retain its `orbit-agent-<agent-id>` home volume.
 
@@ -58,6 +58,8 @@ The development Docker provider is opt-in (`ORBIT_RUNTIME_MODE=docker`), runs on
 ## Model connection
 
 Each computer's Hermes uses the model Orbit is configured with (`OPENAI_BASE_URL`, `OPENAI_API_KEY`, `LLM_MODEL`, optional `ORBIT_MODEL_CONTEXT_LENGTH`), with optional reasoning disabled. An OpenRouter base URL is configured as Hermes' own `openrouter` provider. There is no automatic cloud fallback.
+
+The key must be issued by the endpoint in `OPENAI_BASE_URL`: the default endpoint is OpenRouter, which rejects a key from any other provider (for example with `HTTP 401: Missing Authentication header`). To use an OpenCode Zen key, set `OPENAI_BASE_URL=https://opencode.ai/zen/v1` and `LLM_MODEL` to a Zen model ID served over chat completions (for example `kimi-k2.6`). OpenCode Go (`https://opencode.ai/zen/go/v1`) does not work: it refuses a chat without an `x-opencode-session` header, which Hermes 0.19 does not send.
 
 For local development, an optional **Qwen3 8B (`qwen3:8b`) through llama.cpp** runs on the host: install `llama-server`, provide the GGUF, set `ORBIT_LOCAL_MODEL=true`, `ORBIT_LOCAL_MODEL_FILE` to its path, `LLM_MODEL=qwen3:8b`, `OPENAI_BASE_URL=http://host.docker.internal:11434/v1`, and `OPENAI_API_KEY` to a private random local credential. `scripts/start.py` supervises the model on loopback port 11434, checks readiness, and writes `.data/local-model.log`. The launcher configures 65,536 context with YaRN scaling and quantized KV cache to meet Hermes' 64K minimum; long-context quality has not been evaluated. Settings and the chat composer show the selected model.
 

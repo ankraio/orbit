@@ -92,7 +92,8 @@ metadata:
     resource_name: null
   - name: manifest.secret-orbit-env.OPENAI_API_KEY
     title: Model API key
-    description: 'Key for the model endpoint. Every agent computer can read it: use a key with a spending limit.'
+    description: 'Key issued by the model endpoint above: an OpenRouter key unless you chose another endpoint. Every agent
+      computer can read it: use a key with a spending limit.'
     type: secret
     group: secrets
     default: null

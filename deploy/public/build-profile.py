@@ -68,7 +68,8 @@ parameters = [
               'Every computer can read the model key, so keep it off unless that key has a spending limit.',
               kind='enum', default='off', enum_values=['off', 'on']),
     parameter('manifest.secret-orbit-env.OPENAI_API_KEY', 'Model API key',
-              'Key for the model endpoint. Every agent computer can read it: use a key with a spending limit.',
+              'Key issued by the model endpoint above: an OpenRouter key unless you chose another endpoint. Every agent '
+              'computer can read it: use a key with a spending limit.',
               kind='secret', group='secrets', required=True, path='OPENAI_API_KEY', resource_name='secret-orbit-env'),
     parameter('manifest.secret-orbit-env.ORBIT_ADMIN_PASSWORD', 'Administrator password',
               'At least 16 characters. Sign in to Orbit with an empty username and this password.',

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -40,22 +41,36 @@ func (p agentProbe) check(ctx context.Context) (string, string) {
 	if err != nil || status != http.StatusOK || gateway.State != "running" {
 		return agentStarting, "Hermes is starting"
 	}
-	status, err = p.getJSON(ctx, strings.TrimRight(p.modelBaseURL, "/")+"/models", p.modelKey, nil)
+	status, err = p.getJSON(ctx, keyCheckURL(p.modelBaseURL), p.modelKey, nil)
 	switch {
 	case err != nil:
 		return agentModelDown, "The model endpoint is unreachable"
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
-		return agentModelRejected, "The model endpoint rejected this computer's API key"
+		host := p.modelBaseURL
+		if endpoint, parseError := url.Parse(p.modelBaseURL); parseError == nil && endpoint.Hostname() != "" {
+			host = endpoint.Hostname()
+		}
+		return agentModelRejected, "The model endpoint " + host + " rejected the API key. Check that the key was issued for this endpoint."
 	case status < 200 || status > 299:
 		return agentModelDown, "The model endpoint answered HTTP " + strconv.Itoa(status)
 	}
 	return agentReady, ""
 }
 
-func (p agentProbe) getJSON(ctx context.Context, url, bearer string, into any) (int, error) {
+// keyCheckURL is the request that tells whether the endpoint accepts the key. OpenRouter lists its models to any
+// caller, a key from another provider included, so there the check is its /key endpoint.
+func keyCheckURL(modelBaseURL string) string {
+	base := strings.TrimRight(modelBaseURL, "/")
+	if endpoint, err := url.Parse(base); err == nil && (endpoint.Hostname() == "openrouter.ai" || strings.HasSuffix(endpoint.Hostname(), ".openrouter.ai")) {
+		return base + "/key"
+	}
+	return base + "/models"
+}
+
+func (p agentProbe) getJSON(ctx context.Context, address, bearer string, into any) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return 0, err
 	}
