@@ -1,7 +1,7 @@
 # Configure the upstream Hermes agent (hermes-agent from PyPI in /opt/venv); Orbit's services are Go.
 # Hermes 0.19 treats a "custom" provider pointing at openrouter.ai as no custom endpoint, so an OpenRouter base URL
 # is configured as Hermes' own openrouter provider.
-import os, pathlib, shutil, urllib.parse, yaml
+import os, pathlib, shutil, urllib.parse, uuid, yaml
 
 home = pathlib.Path(os.environ['HERMES_HOME'])
 base_url = os.environ.get('OPENAI_BASE_URL', '')
@@ -34,6 +34,16 @@ config = {
     # browser out of cron runs.
     'known_plugin_toolsets': {'cron': ['orbit_browser']},
 }
+# OpenCode Go refuses a chat that carries no x-opencode-session header, and Hermes sends headers only from a provider
+# entry with the model's base URL. The session is this computer: the ID lives in its persistent home.
+endpoint = urllib.parse.urlparse(base_url)
+if (endpoint.hostname or '').lower() == 'opencode.ai' and 'go' in endpoint.path.split('/'):
+    session = home / 'orbit-opencode-session'
+    if not session.exists():
+        session.write_text(f'orbit-{uuid.uuid4()}')
+    config['custom_providers'] = [
+        {'name': 'opencode-go', 'base_url': base_url, 'extra_headers': {'x-opencode-session': session.read_text()}},
+    ]
 if os.environ.get('ORBIT_LOCAL_MODEL') == 'true':
     config['compression'] = {'enabled': True, 'threshold': 0.85}
 path = home / 'config.yaml'
