@@ -2,7 +2,8 @@
 
 configure.py writes a scratch Hermes home exactly as a computer would at startup; this resolves it through the same
 functions Hermes' API server uses and fails the image build if the orbit_browser plugin tool is not offered to chats,
-reaches cron runs, optional reasoning is not switched off, or the agent identity is not Orbit's.
+reaches cron runs, optional reasoning is not switched off, the agent identity is not Orbit's, or an OpenCode Go chat
+would go out without its session header.
 """
 import os
 import pathlib
@@ -50,6 +51,19 @@ if reasoning != {'enabled': False}:
 soul = load_soul_md() or ''
 if 'Orbit agent' not in soul or 'build-check-model' not in soul:
     failures.append('SOUL.md (the agent identity) is not Orbit\'s')
+# A second scratch computer on OpenCode Go, read by a fresh interpreter because Hermes caches its home.
+go_home = scratch / 'go-home'
+(go_home / 'workspace').mkdir(parents=True)
+(go_home / '.hermes').mkdir()
+go_environment = {**os.environ, 'HOME': str(go_home), 'HERMES_HOME': str(go_home / '.hermes'),
+                  'OPENAI_BASE_URL': 'https://opencode.ai/zen/go/v1'}
+subprocess.run([sys.executable, '/opt/orbit/configure.py'], check=True, env=go_environment)
+go_headers = subprocess.run(
+    [sys.executable, '-c', 'from hermes_cli.config import get_custom_provider_extra_headers as headers, load_config; '
+     'print(sorted(headers("https://opencode.ai/zen/go/v1", config=load_config())))'],
+    check=True, env=go_environment, capture_output=True, text=True).stdout.strip()
+if go_headers != "['x-opencode-session']":
+    failures.append(f'an OpenCode Go chat would not carry x-opencode-session: {go_headers}')
 if failures:
     sys.exit('Hermes no longer matches Orbit\'s configuration:\n- ' + '\n- '.join(failures))
 print('Hermes configuration check passed:', ', '.join(api_server_toolsets))

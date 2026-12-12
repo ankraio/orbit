@@ -12,8 +12,8 @@ spec:
     - name: OPENAI_API_KEY
       label: Model API key
       description: >-
-        A key for an OpenAI-compatible endpoint (OpenRouter by default). Every agent computer can read it, so use a key
-        with a spending limit.
+        A key issued by the model endpoint below (OpenRouter by default); a key from another provider is rejected.
+        Every agent computer can read it, so use a key with a spending limit.
       secret: true
       required: true
     - name: MODEL_BASE_URL
