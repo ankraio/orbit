@@ -4,9 +4,9 @@ metadata:
   name: orbit
   namespace: orbit
   annotations:
-    cert-manager.io/cluster-issuer: ${{ ankra.CLUSTER_ISSUER }}
+    cert-manager.io/cluster-issuer: ${{ ankra.cluster_issuer }}
 spec:
-  ingressClassName: ${{ ankra.INGRESS_CLASS }}
+  ingressClassName: ${{ ankra.ingress_class }}
   tls:
     - hosts:
         - orbit.${{ ankra.cluster_domain }}
